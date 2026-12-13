@@ -16,9 +16,12 @@ import { UsersService } from './users.service.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { UserResponseDto } from './dto/user-response.dto.js';
+import { LoginDto } from './dto/login.dto.js';
 import { TransformInterceptor } from '../common/interceptors/transform.interceptor.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
+import { Roles } from '../common/decorators/roles.decorator.js';
 @Controller('users')
+@UseGuards(RolesGuard)
 @UseInterceptors(TransformInterceptor)
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
@@ -37,6 +40,12 @@ export class UsersController {
   async create(@Body() createUserDto: CreateUserDto): Promise<UserResponseDto> {
     return this.usersService.create(createUserDto);
   }
+  // Login simulasi: POST tidak membuat resource, jadi status 200
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  async login(@Body() loginDto: LoginDto) {
+    return this.usersService.login(loginDto);
+  }
   @Put(':id')
   async update(
     @Param('id', ParseIntPipe) id: number,
@@ -44,7 +53,9 @@ export class UsersController {
   ): Promise<UserResponseDto> {
     return this.usersService.update(id, updateUserDto);
   }
+  // Hanya admin (header x-user-role: admin) yang boleh menghapus user
   @Delete(':id')
+  @Roles('admin')
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.usersService.remove(id);

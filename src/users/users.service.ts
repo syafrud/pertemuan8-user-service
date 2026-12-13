@@ -1,11 +1,13 @@
 import {
   Injectable,
-  NotFoundException,
   ConflictException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { CreateUserDto, UserRole } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { UserResponseDto } from './dto/user-response.dto.js';
+import { LoginDto } from './dto/login.dto.js';
+import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 import { plainToInstance } from 'class-transformer';
 export interface User {
   id: number;
@@ -36,7 +38,7 @@ export class UsersService {
   async findOne(id: number): Promise<UserResponseDto> {
     const user = this.users.find((u) => u.id === id);
     if (!user) {
-      throw new NotFoundException(`User dengan ID ${id} tidak ditemukan`);
+      throw new ResourceNotFoundException('User', id);
     }
     return plainToInstance(UserResponseDto, user, {
       excludeExtraneousValues: true,
@@ -69,7 +71,16 @@ export class UsersService {
   ): Promise<UserResponseDto> {
     const userIndex = this.users.findIndex((u) => u.id === id);
     if (userIndex === -1) {
-      throw new NotFoundException(`User dengan ID ${id} tidak ditemukan`);
+      throw new ResourceNotFoundException('User', id);
+    }
+    // Email harus tetap unik saat diubah
+    if (updateUserDto.email) {
+      const emailTaken = this.users.some(
+        (u) => u.email === updateUserDto.email && u.id !== id,
+      );
+      if (emailTaken) {
+        throw new ConflictException('Email sudah terdaftar');
+      }
     }
     this.users[userIndex] = {
       ...this.users[userIndex],
@@ -82,8 +93,30 @@ export class UsersService {
   async remove(id: number): Promise<void> {
     const userIndex = this.users.findIndex((u) => u.id === id);
     if (userIndex === -1) {
-      throw new NotFoundException(`User dengan ID ${id} tidak ditemukan`);
+      throw new ResourceNotFoundException('User', id);
     }
     this.users.splice(userIndex, 1);
+  }
+  // Simulasi login: cek email & password, lalu kembalikan token sederhana.
+  // Dalam implementasi nyata password di-hash (bcrypt/argon2) dan token berupa JWT.
+  async login(loginDto: LoginDto): Promise<{
+    accessToken: string;
+    tokenType: string;
+    user: UserResponseDto;
+  }> {
+    const user = await this.findByEmail(loginDto.email);
+    if (!user || user.password !== loginDto.password) {
+      throw new UnauthorizedException('Email atau password salah');
+    }
+    const accessToken = Buffer.from(
+      `${user.id}:${user.role}:${Date.now()}`,
+    ).toString('base64');
+    return {
+      accessToken,
+      tokenType: 'Bearer',
+      user: plainToInstance(UserResponseDto, user, {
+        excludeExtraneousValues: true,
+      }),
+    };
   }
 }
