@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module.js';
+import { LoggingInterceptor } from './common/interceptors/logging.interceptor.js';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
@@ -13,6 +14,9 @@ async function bootstrap() {
       forbidUnknownValues: true,
     }),
   );
+
+  // Logging Interceptor global: catat request & waktu respons
+  app.useGlobalInterceptors(new LoggingInterceptor());
 
   await app.listen(3001);
   console.log('User Service running on http://localhost:3001');
